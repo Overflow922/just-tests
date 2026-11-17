@@ -1,0 +1,99 @@
+# The endpoints of the application under test, see docs/schema/README.md.
+# Written by testing-suite:scan, which owns 'binding', 'source' and the presence of 'origin: scan' entries.
+# People own 'javaName', 'ignore', 'note', 'payloadType' and all of 'origin: manual' entries.
+# Comments are lost when scan writes the file: explanations go into 'note'.
+schemaVersion: 1
+generator: 0.1.0-SNAPSHOT
+adapter: spring
+groups:
+  - id: entry:kafka:dev.testingsuite.demo.orders.InventoryListener
+    kind: entry
+    protocol: kafka
+    origin: scan
+    javaName: InventoryDriver
+    source:
+      class: dev.testingsuite.demo.orders.InventoryListener
+    points:
+      - id: "kafka:${inventory.events.topic}"
+        javaName: reserved
+        note: The listener takes the record as text and reads the JSON itself; the tests send the event.
+        payloadType: dev.testingsuite.demo.orders.Messages.InventoryReserved
+        binding:
+          topic: "${inventory.events.topic}"
+          key: java.lang.String
+          payload: java.lang.String
+  - id: entry:rest:dev.testingsuite.demo.orders.OrderController
+    kind: entry
+    protocol: rest
+    origin: scan
+    javaName: OrdersDriver
+    source:
+      class: dev.testingsuite.demo.orders.OrderController
+    points:
+      - id: "GET /orders/{id}"
+        javaName: get
+        binding:
+          method: GET
+          path: "/orders/{id}"
+          params:
+            - kind: path
+              name: id
+              type: long
+              required: true
+          response: dev.testingsuite.demo.orders.Messages.OrderView
+      - id: POST /orders
+        javaName: create
+        binding:
+          method: POST
+          path: /orders
+          params:
+            - kind: body
+              name: request
+              type: dev.testingsuite.demo.orders.Messages.OrderRequest
+              required: true
+          response: dev.testingsuite.demo.orders.Messages.OrderView
+  - id: exit:kafka:orders-confirmed
+    kind: exit
+    protocol: kafka
+    origin: manual
+    javaName: ConfirmedEventsStub
+    note: Published by the outbox relay once the inventory has reserved the goods; scan cannot see where a KafkaTemplate sends.
+    points:
+      - id: "kafka:${orders.confirmed.topic}"
+        javaName: confirmed
+        binding:
+          topic: "${orders.confirmed.topic}"
+          key: java.lang.String
+          payload: dev.testingsuite.demo.orders.Messages.OrderConfirmed
+  - id: exit:kafka:orders-events
+    kind: exit
+    protocol: kafka
+    origin: manual
+    javaName: OrdersEventsStub
+    note: Published by the outbox relay once the order is paid.
+    points:
+      - id: "kafka:${orders.events.topic}"
+        javaName: placed
+        binding:
+          topic: "${orders.events.topic}"
+          key: java.lang.String
+          payload: dev.testingsuite.demo.orders.Messages.OrderPlaced
+  - id: exit:rest:payment
+    kind: exit
+    protocol: rest
+    origin: manual
+    javaName: PaymentStub
+    note: "The payment service, called with a RestClient that scan cannot see."
+    points:
+      - id: POST /charge
+        javaName: charge
+        binding:
+          baseUrl: "${payment.url}"
+          method: POST
+          path: /charge
+          params:
+            - kind: body
+              name: request
+              type: dev.testingsuite.demo.orders.Messages.ChargeRequest
+              required: true
+          response: dev.testingsuite.demo.orders.Messages.ChargeResponse

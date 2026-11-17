@@ -1,0 +1,24 @@
+# Settings of testing-suite, see docs/schema/README.md. Every field is optional; the values below are the defaults.
+schemaVersion: 1
+
+# How the test id travels through the application, by protocol (http, kafka). The application must pass it on.
+# trace:
+#   http: { format: w3c }                      # w3c (traceparent), b3, or raw with a header
+#   kafka: { format: raw, header: X-Correlation-Id }
+
+# timeouts:
+#   scenario: 30s                              # how long a test waits for what it expects
+#   settle: 500ms                              # how long it watches for calls that must not happen
+
+# Calls out of the application that belong to no test (cron jobs, heartbeats): globs of <groupId>#<pointId>.
+# backgroundAllowlist:
+#   - "exit:rest:metrics#POST /push"
+
+# drift: fail                                  # or warn: the application and endpoints.yaml disagree
+
+# scan:
+#   packages: [com.acme]                       # default: everything but the frameworks' own classes
+#   exclude: ["entry:rest:*#GET /actuator/**"]
+
+# generate:
+#   package: com.acme.orders.generated         # default: the common package of the scanned classes + .generated

@@ -1,0 +1,73 @@
+# Пример endpoints.yaml. Записи отсортированы по id.
+schemaVersion: 1
+generator: 0.1.0
+adapter: spring
+
+groups:
+  # Entry, найденный сканом. javaName переименован человеком, остальное принадлежит скану.
+  - id: entry:kafka:com.acme.messaging.InventoryListener
+    kind: entry
+    protocol: kafka
+    origin: scan
+    javaName: InventoryCallback
+    source: { class: com.acme.messaging.InventoryListener, artifact: "com.acme:orders-service" }
+    points:
+      - id: "kafka:${inventory.events.topic}"
+        javaName: stockReserved
+        binding:
+          topic: "${inventory.events.topic}"
+          key: java.lang.String
+          payload: com.acme.dto.StockReserved
+
+  - id: entry:rest:com.acme.web.OrderController
+    kind: entry
+    protocol: rest
+    origin: scan
+    javaName: OrderCreator
+    source: { class: com.acme.web.OrderController, artifact: "com.acme:orders-service" }
+    points:
+      - id: GET /internal/ping
+        javaName: ping
+        ignore: true                       # не генерировать; скан флаг не снимает
+        binding: { method: GET, path: /internal/ping }
+      - id: POST /orders
+        javaName: create
+        binding:
+          method: POST
+          path: /orders
+          params:
+            - { kind: body, name: order, type: com.acme.dto.Order }
+          response: com.acme.dto.OrderCreated
+
+  # Exit, найденный сканом (KafkaTemplate<String, OrderEvent> в OrderPublisher).
+  - id: exit:kafka:com.acme.messaging.OrderPublisher
+    kind: exit
+    protocol: kafka
+    origin: scan
+    javaName: KafkaEventSender
+    source: { class: com.acme.messaging.OrderPublisher, artifact: "com.acme:orders-service" }
+    points:
+      - id: "kafka:${orders.events.topic}"
+        javaName: orderEvents
+        binding:
+          topic: "${orders.events.topic}"
+          key: java.lang.String
+          payload: com.acme.dto.OrderEvent
+
+  # Exit, добавленный вручную: вызывается из корпоративного ядра, скан его не видит.
+  - id: exit:rest:payment
+    kind: exit
+    protocol: rest
+    origin: manual                          # скан эту запись не трогает
+    javaName: PaymentClientStub
+    note: "Вызывается из com.corp:core-payments, скан не видит."
+    points:
+      - id: POST /charge
+        javaName: charge
+        binding:
+          baseUrl: "${payment.url}"
+          method: POST
+          path: /charge
+          params:
+            - { kind: body, name: request, type: com.acme.payment.ChargeRequest }
+          response: com.acme.payment.ChargeResponse

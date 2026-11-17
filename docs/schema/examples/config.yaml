@@ -1,0 +1,24 @@
+# Пример config.yaml. Все значения ниже - значения по умолчанию, кроме trace.kafka и backgroundAllowlist.
+# Реальный файл обычно пуст или содержит только то, что отличается от умолчаний.
+schemaVersion: 1
+
+trace:
+  http: { header: traceparent, format: w3c }
+  kafka: { header: X-Correlation-Id, format: raw }   # приложение использует собственный заголовок
+
+timeouts:
+  scenario: 30s
+  settle: 500ms
+
+backgroundAllowlist:
+  - "exit:rest:metrics#POST /push"
+
+drift: fail
+
+scan:
+  packages: []
+  exclude:
+    - "entry:rest:*#GET /actuator/**"
+
+# generate:
+#   package: com.acme.orders.tests.generated   # по умолчанию общий пакет исходников тестов + .generated

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:testing-suite:schema:config:1",
+  "title": "testing-suite config.yaml",
+  "description": "Настройки запуска фреймворка. Только конфигурация, эндпоинтов здесь нет. Файл необязателен: у каждого поля есть значение по умолчанию (указано в default). Инструменты файл не переписывают.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Версия схемы. Необязательное поле, по умолчанию 1."
+    },
+    "trace": {
+      "description": "Как testId передаётся через сквозную трассировку. Ключ - имя протокола (rest или http, kafka, ...). Для протокола, которого здесь нет, действует w3c в заголовке traceparent. Сама сквозная трассировка внутри приложения - предусловие интеграции и забота приложения, фреймворк её не обеспечивает.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/carrier" },
+      "default": {}
+    },
+    "timeouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenario": {
+          "$ref": "#/$defs/duration",
+          "default": "30s",
+          "description": "Сколько сценарий ждёт выполнения всех своих ожиданий."
+        },
+        "settle": {
+          "$ref": "#/$defs/duration",
+          "default": "500ms",
+          "description": "Окно ожидания для негативных проверок (never, неявное «нет алертов») после выполнения позитивных ожиданий."
+        }
+      }
+    },
+    "backgroundAllowlist": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "default": [],
+      "description": "Исходящие вызовы без контекста сценария, которые считаются легальными (cron, heartbeat). Glob по адресу <groupId>#<pointId> точки exit. Вызов без контекста вне этого списка считается ошибкой."
+    },
+    "drift": {
+      "enum": ["fail", "warn"],
+      "default": "fail",
+      "description": "Что делать, если при старте тестов живые эндпоинты приложения расходятся с endpoints.yaml. Одинаково локально и в CI."
+    },
+    "scan": {
+      "description": "Настройки инструмента scan.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "packages": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": [],
+          "description": "Префиксы пакетов, которые сканировать. Пусто - весь classpath."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": [],
+          "description": "Glob по <groupId>#<pointId>. Такие точки в endpoints.yaml не попадают."
+        }
+      }
+    },
+    "generate": {
+      "description": "Настройки инструмента generate.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)*$",
+          "description": "Пакет сгенерированных классов. По умолчанию общий пакет исходников тестов плюс .generated. Каталог этого пакета целиком принадлежит generate."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "duration": {
+      "type": "string",
+      "pattern": "^[0-9]+(ms|s|m)$",
+      "description": "Число с единицей: ms, s или m."
+    },
+    "carrier": {
+      "type": "object",
+      "additionalProperties": false,
+      "if": { "properties": { "format": { "const": "raw" } }, "required": ["format"], "not": { "required": ["class"] } },
+      "then": { "required": ["header"] },
+      "properties": {
+        "header": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Имя заголовка с trace-id. По умолчанию traceparent для w3c и b3 для b3; для raw обязателен."
+        },
+        "format": {
+          "enum": ["w3c", "b3", "raw"],
+          "default": "w3c",
+          "description": "w3c - значение в формате traceparent (00-<traceId>-<spanId>-01). b3 - одиночный заголовок b3 (<traceId>-<spanId>-1). raw - в заголовке лежит голый testId (128-bit hex)."
+        },
+        "class": {
+          "type": "string",
+          "description": "Полное имя класса собственной реализации TraceCarrier. Если задано, header и format игнорируются."
+        }
+      }
+    }
+  }
+}

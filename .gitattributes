@@ -1,0 +1,9 @@
+# Text files are stored with LF, whatever core.autocrlf of the machine says.
+* text=auto
+
+# Scripts keep the line endings their shell needs, also in a working tree on the other OS.
+mvnw text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
+
+*.jar binary

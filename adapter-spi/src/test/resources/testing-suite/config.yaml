@@ -1,0 +1,10 @@
+schemaVersion: 1
+trace:
+  http: { format: b3 }
+  kafka: { format: raw, header: X-Correlation-Id }
+timeouts:
+  scenario: 5s
+  settle: 200ms
+backgroundAllowlist:
+  - "exit:rest:metrics#POST /push"
+  - "exit:kafka:heartbeats#**"
